@@ -64,4 +64,9 @@ public final class Modelos {
             String local,
             List<String> recursos,
             List<String> slots
+    ) { }
+
+    public record Reserva(String id, String roomId, String sala, String usuario,
+                          String data, String inicio, String fim, String assunto,
+                          String participantes, String criadaEm) { }
 }

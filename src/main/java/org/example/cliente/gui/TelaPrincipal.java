@@ -66,6 +66,9 @@ final class TelaPrincipal {
         AbaSalas salas = new AbaSalas(api, this::mostrarStatus);
         adicionar(abas, "Salas", salas.raiz(), salas);
 
+        AbaReservas reservas = new AbaReservas(api, this::mostrarStatus);
+        adicionar(abas, "Reservas", reservas.raiz(), reservas);
+
         /*
          * Aba de admin so e montada para quem logou como admin. E so
          * conveniencia de interface: o servidor recusa com 403 de qualquer jeito.

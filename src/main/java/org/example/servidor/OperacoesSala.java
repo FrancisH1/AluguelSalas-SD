@@ -222,11 +222,14 @@ final class OperacoesSala {
         final String op = "read_room_response";
 
         String token = str(j, "token");
+        boolean comRoomId = j.has("room_id");
         String roomId = str(j, "room_id");
         boolean comData = j.has("date");
         String data = str(j, "date");
 
+        // v2.11: room_id ausente significa ler todas; se enviado, deve ser valido.
         if (!Validador.token(token)
+                || (comRoomId && !Validador.id(roomId))
                 || (comData && !Validador.data(data))) {
             return resp(op, "400", MSG_DADOS);
         }
@@ -236,13 +239,30 @@ final class OperacoesSala {
             return resp(op, "401", MSG_TOKEN_INVALIDO);
         }
 
+        JsonObject r = resp(op, "200", "Consulta realizada com sucesso");
+
+        // Com room_id, preserva o formato de leitura individual anterior.
+        if (comRoomId) {
             SalaManager.Sala s = SalaManager.buscar(Long.parseLong(roomId));
+            if (s == null) return resp(op, "404", MSG_SALA_404);
             copiar(itemSala(s), r);
             if (comData) {
                 r.addProperty("date", data);
                 r.add("agenda", agenda(s, data, autor));
             }
+            return r;
+        }
 
+        // Sem room_id: devolve todas as salas na mesma ordem de list_rooms.
+        JsonArray salas = new JsonArray();
+        for (SalaManager.Sala s : SalaManager.listar(0)) {
+            JsonObject item = itemSala(s);
+            if (comData) item.add("agenda", agenda(s, data, autor));
+            salas.add(item);
+        }
+        if (comData) r.addProperty("date", data);
+        r.addProperty("count", String.valueOf(salas.size()));
+        r.add("rooms", salas);
         return r;
     }
 
