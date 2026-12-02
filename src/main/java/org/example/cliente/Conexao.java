@@ -78,12 +78,14 @@ public final class Conexao {
 
                 out.write(dados);
                 out.flush();
+                System.out.println("[Enviado ao Servidor]: " + sanitizar(requisicao.toString()));
 
                 String linha = in.readLine();
 
                 if (linha == null) {
                     throw new IOException("Servidor encerrou a conexao.");
                 }
+                System.out.println("[Recebido do Servidor]: " + sanitizar(linha));
 
                 try {
 
@@ -167,6 +169,10 @@ public final class Conexao {
         socket = null;
         out = null;
         in = null;
+    }
+
+    private static String sanitizar(String texto) {
+        return texto.replaceAll("(?i)(\"(?:password|token)\"\\s*:\\s*\")[^\"]*(\")", "$1***$2");
     }
 
     private void conectar() throws IOException {

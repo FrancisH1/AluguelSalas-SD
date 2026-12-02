@@ -40,6 +40,9 @@ public class DatabaseManager {
         return DriverManager.getConnection(URL);
     }
 
+    /** Força a inicialização do esquema e da conta admin antes do listener aceitar clientes. */
+    public static synchronized void inicializar() { }
+
     // =========================================================
     // BANCO
     // =========================================================

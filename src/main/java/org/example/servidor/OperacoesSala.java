@@ -223,38 +223,25 @@ final class OperacoesSala {
 
         String token = str(j, "token");
         String roomId = str(j, "room_id");
-
         boolean comData = j.has("date");
         String data = str(j, "date");
 
         if (!Validador.token(token)
-                || !Validador.id(roomId)
                 || (comData && !Validador.data(data))) {
-
             return resp(op, "400", MSG_DADOS);
         }
 
         DatabaseManager.UsuarioSessao autor = DatabaseManager.validarToken(token);
-
         if (autor == null) {
             return resp(op, "401", MSG_TOKEN_INVALIDO);
         }
 
-        SalaManager.Sala s = SalaManager.buscar(Long.parseLong(roomId));
-
-        if (s == null) {
-            return resp(op, "404", MSG_SALA_404);
-        }
-
-        JsonObject r = resp(op, "200", "Consulta realizada com sucesso");
-
-        copiar(itemSala(s), r);
-
-        if (comData) {
-
-            r.addProperty("date", data);
-            r.add("agenda", agenda(s, data, autor));
-        }
+            SalaManager.Sala s = SalaManager.buscar(Long.parseLong(roomId));
+            copiar(itemSala(s), r);
+            if (comData) {
+                r.addProperty("date", data);
+                r.add("agenda", agenda(s, data, autor));
+            }
 
         return r;
     }

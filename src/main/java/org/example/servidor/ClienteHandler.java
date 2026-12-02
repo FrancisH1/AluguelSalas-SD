@@ -67,13 +67,13 @@ class ClienteHandler implements Runnable {
                     String linha = lerLinha(in);
 
                     if (linha == null) {
-                        System.out.println(
+                        Servidor.registrarLog(
                                 "Cliente desconectou: " + socket.getInetAddress()
                         );
                         break;
                     }
 
-                    System.out.println("[Recebido do Cliente " + socket.getInetAddress() + "]: " + linha);
+                    Servidor.registrarLog("[Recebido do Cliente " + socket.getInetAddress() + "]: " + Servidor.sanitizar(linha));
                     resposta = tratar(linha);
 
                 } catch (LinhaGrandeException e) {
@@ -90,12 +90,12 @@ class ClienteHandler implements Runnable {
                  */
                 enviar(out, resposta);
 
-                System.out.println("[Enviado ao Cliente " + socket.getInetAddress() + "]: " + resposta);
+                Servidor.registrarLog("[Enviado ao Cliente " + socket.getInetAddress() + "]: " + Servidor.sanitizar(resposta.toString()));
             }
 
         } catch (SocketTimeoutException e) {
 
-            System.out.println(
+            Servidor.registrarLog(
                     "Conexao fechada por inatividade: " + socket.getInetAddress()
             );
 
@@ -104,7 +104,7 @@ class ClienteHandler implements Runnable {
             /*
              * Processo do cliente encerrado sem logout, queda de rede etc.
              */
-            System.out.println(
+            Servidor.registrarLog(
                     "Conexao perdida com " + socket.getInetAddress() +
                             ": " + e.getMessage()
             );
@@ -259,6 +259,14 @@ class ClienteHandler implements Runnable {
             case "admin_update_user" -> OperacoesAdmin.atualizarUsuario(json);
             case "admin_delete_user" -> OperacoesAdmin.removerUsuario(json);
 
+            // reservas
+            case "check_availability" -> OperacoesReserva.disponibilidade(json);
+            case "create_reservation" -> OperacoesReserva.criar(json);
+            case "list_reservations" -> OperacoesReserva.listar(json);
+            case "read_reservation" -> OperacoesReserva.ler(json);
+            case "update_reservation" -> OperacoesReserva.atualizar(json);
+            case "delete_reservation" -> OperacoesReserva.excluir(json);
+
             // salas
             case "create_room" -> OperacoesSala.criar(json);
             case "list_rooms" -> OperacoesSala.listar(json);
@@ -266,10 +274,6 @@ class ClienteHandler implements Runnable {
             case "update_room" -> OperacoesSala.atualizar(json);
             case "delete_room" -> OperacoesSala.remover(json);
 
-            /*
-             * check_availability e as operacoes de reserva fazem parte da
-             * proxima entrega: por enquanto caem aqui.
-             */
             default -> resp("error", "400", "Operacao desconhecida");
         };
     }
@@ -288,7 +292,8 @@ class ClienteHandler implements Runnable {
             JsonObject resposta
     ) {
 
-        if (!"200".equals(Protocolo.status(resposta))) {
+        String status = Protocolo.status(resposta);
+        if (!"200".equals(status) && !"201".equals(status)) {
             return;
         }
 
@@ -314,7 +319,9 @@ class ClienteHandler implements Runnable {
         }
 
         ConexoesAtivas.desvincular(tokenVinculado);
-        ConexoesAtivas.vincular(token);
+        DatabaseManager.UsuarioSessao sessao = null;
+        try { sessao = DatabaseManager.validarToken(token); } catch (Exception ignored) { }
+        ConexoesAtivas.vincular(token, sessao == null ? null : sessao.user());
         tokenVinculado = token;
     }
 
@@ -325,6 +332,10 @@ class ClienteHandler implements Runnable {
     private void registrarTokenDoLogin(String token) {
 
         ConexoesAtivas.desvincular(tokenVinculado);
+        try {
+            DatabaseManager.UsuarioSessao sessao = DatabaseManager.validarToken(token);
+            if (sessao != null) ConexoesAtivas.identificar(token, sessao.user());
+        } catch (Exception ignored) { }
         tokenVinculado = token;
     }
 

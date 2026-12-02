@@ -64,6 +64,4 @@ public final class Modelos {
             String local,
             List<String> recursos,
             List<String> slots
-    ) {
-    }
 }

@@ -64,7 +64,6 @@ final class TelaPrincipal {
         adicionar(abas, "Meu cadastro", cadastro.raiz(), cadastro);
 
         AbaSalas salas = new AbaSalas(api, this::mostrarStatus);
-
         adicionar(abas, "Salas", salas.raiz(), salas);
 
         /*

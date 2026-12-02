@@ -264,6 +264,33 @@ public final class ApiCliente {
         });
     }
 
+    /**
+     * v2.11: sem room_id, o read_room retorna todas as salas; com data,
+     * cada item inclui a agenda daquele dia. Permite consultar o campus
+     * inteiro em uma unica requisicao.
+     */
+    public Resultado<List<Modelos.DetalheSala>> lerSalas(String data) {
+        JsonObject req = autenticada("read_room");
+        if (data != null) req.addProperty("date", data);
+
+        return chamar(req, true, j -> {
+            List<Modelos.DetalheSala> detalhes = new ArrayList<>();
+            if (j.has("rooms") && j.get("rooms").isJsonArray()) {
+                for (JsonElement e : j.getAsJsonArray("rooms")) {
+                    JsonObject item = e.getAsJsonObject();
+                    List<Modelos.ItemAgenda> agenda = new ArrayList<>();
+                    if (item.has("agenda") && item.get("agenda").isJsonArray()) {
+                        for (JsonElement a : item.getAsJsonArray("agenda")) {
+                            agenda.add(itemAgenda(a.getAsJsonObject()));
+                        }
+                    }
+                    detalhes.add(new Modelos.DetalheSala(sala(item), str(j, "date"), agenda));
+                }
+            }
+            return detalhes;
+        });
+    }
+
     // =========================================================
     // ADMIN: SALAS
     // =========================================================
@@ -376,6 +403,62 @@ public final class ApiCliente {
     }
 
     // =========================================================
+    // RESERVAS
+    // =========================================================
+
+    public Resultado<Boolean> consultarDisponibilidade(String roomId, String data, String inicio, String fim) {
+        JsonObject req = autenticada("check_availability");
+        req.addProperty("room_id", roomId); req.addProperty("date", data);
+        req.addProperty("start_time", inicio); req.addProperty("end_time", fim);
+        return chamar(req, true, j -> "true".equals(str(j, "available")));
+    }
+
+    public Resultado<String> criarReserva(String roomId, String data, String inicio, String fim, String assunto, String participantes) {
+        JsonObject req = autenticada("create_reservation");
+        req.addProperty("room_id", roomId); req.addProperty("date", data);
+        req.addProperty("start_time", inicio); req.addProperty("end_time", fim);
+        req.addProperty("topic", assunto); req.addProperty("participants", participantes);
+        return chamar(req, true, j -> str(j, "reservation_id"));
+    }
+
+    public Resultado<List<Modelos.Reserva>> listarReservas(boolean todas, String data, String roomId) {
+        JsonObject req = autenticada("list_reservations");
+        if (todas) req.addProperty("scope", "all");
+        if (data != null && !data.isBlank()) req.addProperty("date", data);
+        if (roomId != null && !roomId.isBlank()) req.addProperty("room_id", roomId);
+        return chamar(req, true, j -> {
+            List<Modelos.Reserva> lista = new ArrayList<>();
+            for (JsonElement e : j.getAsJsonArray("reservations")) lista.add(reserva(e.getAsJsonObject()));
+            return lista;
+        });
+    }
+
+    public Resultado<Modelos.Reserva> lerReserva(String id) {
+        JsonObject req = autenticada("read_reservation"); req.addProperty("reservation_id", id);
+        return chamar(req, true, ApiCliente::reserva);
+    }
+
+    public Resultado<Void> atualizarReserva(String id, String inicio, String fim, String assunto, String participantes) {
+        return atualizarReserva(id, null, null, inicio, fim, assunto, participantes);
+    }
+
+    /** v2.10: roomId e data vazios/nulos significam manter os valores atuais. */
+    public Resultado<Void> atualizarReserva(String id, String roomId, String data,
+                                             String inicio, String fim, String assunto, String participantes) {
+        JsonObject req = autenticada("update_reservation"); req.addProperty("reservation_id", id);
+        if (roomId != null) req.addProperty("room_id", roomId);
+        if (data != null) req.addProperty("date", data);
+        req.addProperty("start_time", inicio); req.addProperty("end_time", fim);
+        req.addProperty("topic", assunto); req.addProperty("participants", participantes);
+        return chamar(req, true, null);
+    }
+
+    public Resultado<Void> cancelarReserva(String id) {
+        JsonObject req = autenticada("delete_reservation"); req.addProperty("reservation_id", id);
+        return chamar(req, true, null);
+    }
+
+    // =========================================================
     // INTERNOS
     // =========================================================
 
@@ -455,6 +538,12 @@ public final class ApiCliente {
                 false,
                 perdeu
         );
+    }
+
+    private static Modelos.Reserva reserva(JsonObject j) {
+        return new Modelos.Reserva(str(j,"reservation_id"), str(j,"room_id"), str(j,"name"),
+                str(j,"user"), str(j,"date"), str(j,"start_time"), str(j,"end_time"),
+                str(j,"topic"), str(j,"participants"), str(j,"created_at"));
     }
 
     private static Modelos.Usuario usuario(JsonObject j) {
